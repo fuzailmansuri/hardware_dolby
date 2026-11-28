@@ -400,6 +400,7 @@ cc_prebuilt_library_shared {
 cc_prebuilt_binary {
 	name: "vendor.dolby.hardware.dms@2.0-service",
 	owner: "xiaomi",
+	vintf_fragments: ["configs/vintf/vendor.dolby.hardware.dms@2.0-service.xml"],
 	target: {
 		android_arm64: {
 			srcs: ["proprietary/vendor/bin/hw/vendor.dolby.hardware.dms@2.0-service"],
@@ -418,6 +419,7 @@ cc_prebuilt_binary {
 cc_prebuilt_binary {
 	name: "vendor.dolby.media.c2@1.0-service",
 	owner: "sony",
+	vintf_fragments: ["configs/vintf/vendor.dolby.media.c2@1.0-service.xml"],
 	target: {
 		android_arm64: {
 			srcs: ["proprietary/vendor/bin/hw/vendor.dolby.media.c2@1.0-service"],
