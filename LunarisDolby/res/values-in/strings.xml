@@ -204,4 +204,30 @@
     <string name="dolby_autoeq_search">Cari</string>
     <string name="dolby_autoeq_active">Profil aktif</string>
     <string name="dolby_autoeq_selected">Profil terpilih</string>
+    <string name="dolby_autoeq_no_results">Tidak ada profil headphone yang cocok</string>
+    <string name="dolby_autoeq_results_count">%1$d profil</string>
+
+    <!-- Expressive UI Additions -->
+    <string name="dolby_output_speaker">Speaker</string>
+    <string name="dolby_output_headphones">Headphone</string>
+    <string name="dolby_disabled_title">Dolby Atmos nonaktif</string>
+    <string name="dolby_disabled_advanced_summary">Aktifkan Dolby Atmos untuk menyesuaikan penyetelan audio, penyeimbang volume, dan suara spasial.</string>
+    <string name="dolby_enable_action">Aktifkan Dolby Atmos</string>
+    <string name="dolby_surround_virtualizer">Virtualisasi surround</string>
+    <string name="dolby_back">Kembali</string>
+    <string name="dolby_refresh">Segarkan</string>
+    <string name="dolby_close">Tutup</string>
+    <string name="dolby_eq_view_curve">Kurva</string>
+    <string name="dolby_eq_view_sliders">Slider</string>
+    <string name="dolby_eq_readonly_title">Respons frekuensi (hanya baca)</string>
+    <string name="dolby_eq_drag_hint">Seret titik untuk mengatur gain (±15 dB)</string>
+    <string name="dolby_eq_readonly_hint">Ganti mode band atau pilih preset yang kompatibel untuk mengedit</string>
+    <string name="dolby_eq_switch_to_mode">Beralih ke %1$s</string>
+    <string name="dolby_eq_bands_count">%1$d band</string>
+    <string name="app_profiles_filter_all">Semua (%1$d)</string>
+    <string name="app_profiles_filter_assigned">Ditetapkan (%1$d)</string>
+    <string name="app_profiles_subtitle">Sesuaikan profil audio secara otomatis untuk setiap aplikasi</string>
+    <string name="import_export_subtitle">Cadangkan, bagikan, atau pulihkan preset EQ kustom</string>
+    <string name="import_export_empty_title">Belum ada preset kustom</string>
+    <string name="import_export_empty_desc">Simpan kurva EQ di Equalizer atau impor berkas preset untuk mengelolanya di sini.</string>
 </resources>
