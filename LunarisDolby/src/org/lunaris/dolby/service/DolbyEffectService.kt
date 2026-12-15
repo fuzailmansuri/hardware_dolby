@@ -34,6 +34,14 @@ class DolbyEffectService : Service() {
     private lateinit var deviceStateManager: DeviceStateManager
     private var previousActiveDevice: AudioDeviceInfo? = null
     private var wasPlaybackActive = false
+    private var deviceChangeDeferred = false
+
+    private val modeChangedListener = AudioManager.OnModeChangedListener { mode ->
+        if (!isInCall(mode) && deviceChangeDeferred) {
+            deviceChangeDeferred = false
+            handleDeviceChange()
+        }
+    }
 
     private val audioDeviceCallback = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(addedDevices: Array<AudioDeviceInfo>) {
@@ -78,10 +86,22 @@ class DolbyEffectService : Service() {
 
         audioManager.registerAudioDeviceCallback(audioDeviceCallback, handler)
         audioManager.registerAudioPlaybackCallback(playbackCallback, handler)
+        audioManager.addOnModeChangedListener(mainExecutor, modeChangedListener)
         Log.d(TAG, "Dolby effect service created")
     }
 
+    private fun isInCall(mode: Int = audioManager.mode): Boolean =
+        mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION
+
     private fun handleDeviceChange() {
+        // Retuning the global DAP effect while the call path is being rerouted
+        // (e.g. earpiece to speaker) races the HAL, so wait for the call to end.
+        if (isInCall()) {
+            Log.d(TAG, "Device change during call, deferring to call end")
+            deviceChangeDeferred = true
+            return
+        }
+
         val newDevice = getCurrentOutputDevice()
         val oldDevice = previousActiveDevice
 
@@ -166,6 +186,7 @@ class DolbyEffectService : Service() {
         }
         audioManager.unregisterAudioDeviceCallback(audioDeviceCallback)
         audioManager.unregisterAudioPlaybackCallback(playbackCallback)
+        audioManager.removeOnModeChangedListener(modeChangedListener)
         repository.close()
         handler.removeCallbacksAndMessages(null)
         Log.d(TAG, "Dolby effect service destroyed")
