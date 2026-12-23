@@ -114,7 +114,13 @@ class DolbyRepository(private val context: Context) : AutoCloseable {
             }
             restoreBoolean(DolbyConstants.PREF_DIALOGUE, DsParam.DIALOGUE_ENHANCER_ENABLE)
             restoreInt(DolbyConstants.PREF_DIALOGUE_AMOUNT, DsParam.DIALOGUE_ENHANCER_AMOUNT)
-            restoreBoolean(DolbyConstants.PREF_BASS, DsParam.BASS_ENHANCER_ENABLE)
+            // Older versions stored "off" when the bass level went back to 0, which also silenced
+            // the bass that the profile has by itself.
+            if (prefs.getInt(DolbyConstants.PREF_BASS_LEVEL, 0) > 0) {
+                restoreBoolean(DolbyConstants.PREF_BASS, DsParam.BASS_ENHANCER_ENABLE)
+            } else if (prefs.contains(DolbyConstants.PREF_BASS)) {
+                prefs.edit().remove(DolbyConstants.PREF_BASS).apply()
+            }
             if (volumeLevelerSupported) {
                 restoreBoolean(DolbyConstants.PREF_VOLUME, DsParam.VOLUME_LEVELER_ENABLE)
             }
@@ -343,7 +349,22 @@ class DolbyRepository(private val context: Context) : AutoCloseable {
             
             prefs.edit().putInt(DolbyConstants.PREF_BASS_LEVEL, level).apply()
             
-            setBassEnhancerEnabled(profile, level > 0)
+            if (level > 0) {
+                if (!prefs.contains(DolbyConstants.PREF_BASS_DEFAULT)) {
+                    val default = getBassEnhancerEnabled(profile)
+                    prefs.edit().putBoolean(DolbyConstants.PREF_BASS_DEFAULT, default).apply()
+                }
+                setBassEnhancerEnabled(profile, true)
+            } else if (prefs.contains(DolbyConstants.PREF_BASS_DEFAULT)) {
+                setBassEnhancerEnabled(
+                    profile,
+                    prefs.getBoolean(DolbyConstants.PREF_BASS_DEFAULT, true),
+                )
+                prefs.edit()
+                    .remove(DolbyConstants.PREF_BASS)
+                    .remove(DolbyConstants.PREF_BASS_DEFAULT)
+                    .apply()
+            }
             
             checkEffect()
             val currentGains = dolbyEffect.getDapParameter(DsParam.GEQ_BAND_GAINS, profile)

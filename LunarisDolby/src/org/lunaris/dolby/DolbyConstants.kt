@@ -21,6 +21,8 @@ object DolbyConstants {
     const val PREF_DIALOGUE = "dolby_dialogue_enabled"
     const val PREF_DIALOGUE_AMOUNT = "dolby_dialogue_amount"
     const val PREF_BASS = "dolby_bass"
+    /** What the profile itself had before the bass level was first raised. */
+    const val PREF_BASS_DEFAULT = "dolby_bass_default"
     const val PREF_BASS_LEVEL = "dolby_bass_level"
     const val PREF_BASS_CURVE = "dolby_bass_curve"
     const val PREF_MID = "dolby_mid"
