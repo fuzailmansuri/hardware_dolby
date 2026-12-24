@@ -76,12 +76,31 @@ class DolbyRepository(private val context: Context) : AutoCloseable {
             if (!dolbyEffect.hasControl()) {
                 DolbyConstants.dlog(TAG, "Lost audio effect control, recreating")
                 recreateEffect()
-                dolbyEffect.dsOn = defaultPrefs.getBoolean(DolbyConstants.PREF_ENABLE, false)
-                restoreSavedProfileIfNeeded()
+                val enabled = defaultPrefs.getBoolean(DolbyConstants.PREF_ENABLE, false)
+                if (dolbyEffect.dsOn != enabled || dolbyEffect.enabled != enabled) {
+                    dolbyEffect.dsOn = enabled
+                }
+                restoreSavedProfileIfNeeded(rewrite = false)
             }
         } catch (e: Exception) {
             DolbyConstants.dlog(TAG, "Error checking effect: ${e.message}")
         }
+    }
+
+    // Settings are restored by reads too, such as the tile's each time Quick Settings opens, and
+    // writing them while something plays is audible. Without [rewrite] the right ones are left alone.
+    private fun writeParameter(
+        param: DsParam,
+        profile: Int,
+        rewrite: Boolean,
+        vararg values: Int,
+    ) {
+        val isRight =
+            !rewrite &&
+                runCatching { dolbyEffect.getDapParameter(param, profile) }
+                    .getOrNull()
+                    .contentEquals(values)
+        if (!isRight) dolbyEffect.setDapParameter(param, values, profile)
     }
 
     private fun readSavedProfile(): Int? {
@@ -89,16 +108,16 @@ class DolbyRepository(private val context: Context) : AutoCloseable {
             ?.toIntOrNull()
     }
 
-    private fun restoreSavedProfileIfNeeded() {
+    private fun restoreSavedProfileIfNeeded(rewrite: Boolean) {
         val savedProfile = readSavedProfile() ?: return
         if (dolbyEffect.profile != savedProfile) {
             dolbyEffect.profile = savedProfile
         }
-        restoreProfilePreset(savedProfile)
-        applyProfileSettings(savedProfile)
+        restoreProfilePreset(savedProfile, rewrite)
+        applyProfileSettings(savedProfile, rewrite)
     }
 
-    private fun applyProfileSettings(profile: Int) {
+    private fun applyProfileSettings(profile: Int, rewrite: Boolean) {
         try {
             val prefs = getProfilePrefs(profile)
             
@@ -106,18 +125,18 @@ class DolbyRepository(private val context: Context) : AutoCloseable {
             // each profile are kept for everything else.
             if (prefs.contains(DolbyConstants.PREF_IEQ)) {
                 val ieqPreset = prefs.getString(DolbyConstants.PREF_IEQ, "0")?.toIntOrNull() ?: 0
-                dolbyEffect.setDapParameter(DsParam.IEQ_PRESET, ieqPreset, profile)
+                writeParameter(DsParam.IEQ_PRESET, profile, rewrite, ieqPreset)
             }
 
             fun restoreBoolean(key: String, param: DsParam) {
                 if (prefs.contains(key)) {
-                    dolbyEffect.setDapParameter(param, prefs.getBoolean(key, false), profile)
+                    writeParameter(param, profile, rewrite, if (prefs.getBoolean(key, false)) 1 else 0)
                 }
             }
 
             fun restoreInt(key: String, param: DsParam) {
                 if (prefs.contains(key)) {
-                    dolbyEffect.setDapParameter(param, prefs.getInt(key, 0), profile)
+                    writeParameter(param, profile, rewrite, prefs.getInt(key, 0))
                 }
             }
 
@@ -166,7 +185,7 @@ class DolbyRepository(private val context: Context) : AutoCloseable {
         val enabled = defaultPrefs.getBoolean(DolbyConstants.PREF_ENABLE, false)
         dolbyEffect.dsOn = enabled
         if (enabled) {
-            restoreSavedProfileIfNeeded()
+            restoreSavedProfileIfNeeded(rewrite = true)
         }
     }
 
@@ -210,7 +229,7 @@ class DolbyRepository(private val context: Context) : AutoCloseable {
     fun getCurrentProfile(): Int {
         return try {
             checkEffect()
-            restoreSavedProfileIfNeeded()
+            restoreSavedProfileIfNeeded(rewrite = false)
             dolbyEffect.profile
         } catch (e: Exception) {
             DolbyConstants.dlog(TAG, "Error getting current profile: ${e.message}")
@@ -223,12 +242,14 @@ class DolbyRepository(private val context: Context) : AutoCloseable {
         
         try {
             checkEffect()
-            dolbyEffect.profile = profile
+            val isNew = dolbyEffect.profile != profile
+            if (isNew) dolbyEffect.profile = profile
             defaultPrefs.edit().putString(DolbyConstants.PREF_PROFILE, profile.toString()).apply()
             if (!verifyProfileSaved(profile)) {
                 DolbyConstants.dlog(TAG, "WARNING: Profile may not have been saved correctly!")
             }
-            restoreProfilePreset(profile)
+            restoreProfilePreset(profile, rewrite = isNew)
+            applyProfileSettings(profile, rewrite = isNew)
             _currentProfile.value = profile
             DolbyConstants.dlog(TAG, "Profile set to: $profile")
         } catch (e: Exception) {
@@ -236,7 +257,7 @@ class DolbyRepository(private val context: Context) : AutoCloseable {
         }
     }
 
-    private fun restoreProfilePreset(profile: Int) {
+    private fun restoreProfilePreset(profile: Int, rewrite: Boolean) {
         try {
             val prefs = getProfilePrefs(profile)
             val savedPresetGains = prefs.getString(DolbyConstants.PREF_PRESET, null)
@@ -244,7 +265,7 @@ class DolbyRepository(private val context: Context) : AutoCloseable {
             if (savedPresetGains != null) {
                 val gains = savedPresetGains.split(",").mapNotNull { it.toIntOrNull() }.toIntArray()
                 if (gains.size == 20) {
-                    dolbyEffect.setDapParameter(DsParam.GEQ_BAND_GAINS, gains, profile)
+                    writeParameter(DsParam.GEQ_BAND_GAINS, profile, rewrite, *gains)
                     DolbyConstants.dlog(TAG, "Restored preset for profile $profile")
                 }
             }

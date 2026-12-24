@@ -105,8 +105,10 @@ class AppProfileMonitorService : Service() {
     }
 
     private fun stopMonitoring() {
-        getSharedPreferences("dolby_prefs", Context.MODE_PRIVATE)
-            .edit().remove(PREF_ORIGINAL_PROFILE).apply()
+        with(getSharedPreferences("dolby_prefs", Context.MODE_PRIVATE)) {
+            originalProfile = getInt(PREF_ORIGINAL_PROFILE, originalProfile)
+            edit().remove(PREF_ORIGINAL_PROFILE).apply()
+        }
 
         if (isMonitoring) {
             isMonitoring = false
@@ -193,6 +195,8 @@ class AppProfileMonitorService : Service() {
                                 return@Runnable
                             }
                             
+                            // The user may have picked another one since monitoring started.
+                            originalProfile = prefs.getInt(PREF_ORIGINAL_PROFILE, originalProfile)
                             val assignedProfile = appProfileManager.getAppProfile(packageName)
                             val showToasts = prefs.getBoolean("app_profile_show_toasts", true)
                             
@@ -296,6 +300,14 @@ class AppProfileMonitorService : Service() {
                 action = ACTION_START_MONITORING
             }
             context.startService(intent)
+        }
+
+        /** Makes [profile] the one that apps without a profile of their own go back to. */
+        fun setOriginalProfile(context: Context, profile: Int) {
+            val prefs = context.getSharedPreferences("dolby_prefs", Context.MODE_PRIVATE)
+            if (prefs.contains(PREF_ORIGINAL_PROFILE)) {
+                prefs.edit().putInt(PREF_ORIGINAL_PROFILE, profile).apply()
+            }
         }
 
         fun stopMonitoring(context: Context) {
