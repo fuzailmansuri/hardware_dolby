@@ -65,6 +65,7 @@
     <string name="dolby_profile_work">Work</string>
     <string name="dolby_profile_casual">Casual</string>
     <string name="dolby_profile_mood">Mood</string>
+    <string name="dolby_profile_neutral">Neutral</string>
 
     <!-- Dolby equalizer presets -->
     <string name="dolby_preset_default">Flat (off)</string>
