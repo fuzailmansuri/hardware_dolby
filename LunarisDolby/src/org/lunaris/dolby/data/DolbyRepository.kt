@@ -23,8 +23,16 @@ import kotlinx.coroutines.flow.asStateFlow
 class DolbyRepository(private val context: Context) : AutoCloseable {
 
     private val audioManager = context.getSystemService(AudioManager::class.java)
-    private var dolbyEffect = createDolbyEffect()
-    
+    private var attachedEffect: DolbyAudioEffect? = null
+
+    // Attached on first use, so that a failure is handled where the effect is used and tried again
+    // the next time. In the constructor it took the whole process down.
+    private val dolbyEffect: DolbyAudioEffect
+        @Synchronized get() {
+            check(!isReleased) { "Repository is closed" }
+            return attachedEffect ?: createDolbyEffect().also { attachedEffect = it }
+        }
+
     private val defaultPrefs = context.getSharedPreferences("dolby_prefs", Context.MODE_PRIVATE)
     private val presetsPrefs = context.getSharedPreferences(DolbyConstants.PREF_FILE_PRESETS, Context.MODE_PRIVATE)
     
@@ -51,6 +59,13 @@ class DolbyRepository(private val context: Context) : AutoCloseable {
         }
     }
 
+    @Synchronized
+    private fun recreateEffect() {
+        attachedEffect?.release()
+        attachedEffect = null
+        attachedEffect = createDolbyEffect()
+    }
+
     private fun checkEffect() {
         if (isReleased) {
             DolbyConstants.dlog(TAG, "Repository released, skipping effect check")
@@ -60,8 +75,7 @@ class DolbyRepository(private val context: Context) : AutoCloseable {
         try {
             if (!dolbyEffect.hasControl()) {
                 DolbyConstants.dlog(TAG, "Lost audio effect control, recreating")
-                dolbyEffect.release()
-                dolbyEffect = createDolbyEffect()
+                recreateEffect()
                 dolbyEffect.dsOn = defaultPrefs.getBoolean(DolbyConstants.PREF_ENABLE, false)
                 restoreSavedProfileIfNeeded()
             }
@@ -140,8 +154,7 @@ class DolbyRepository(private val context: Context) : AutoCloseable {
             // The effect may reject parameters if control was lost; recreate once.
             Log.w(TAG, "Failed to apply saved state, recreating effect: ${e.message}")
             try {
-                dolbyEffect.release()
-                dolbyEffect = createDolbyEffect()
+                recreateEffect()
                 applySavedStateInternal()
             } catch (e: RuntimeException) {
                 Log.e(TAG, "Failed to apply saved state: ${e.message}")
@@ -936,12 +949,13 @@ class DolbyRepository(private val context: Context) : AutoCloseable {
         }
     }
     
+    @Synchronized
     private fun release() {
         if (!isReleased) {
             DolbyConstants.dlog(TAG, "Releasing repository resources")
             isReleased = true
             try {
-                dolbyEffect.release()
+                attachedEffect?.release()
             } catch (e: Exception) {
                 DolbyConstants.dlog(TAG, "Error releasing effect: ${e.message}")
             }
